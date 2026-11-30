@@ -2789,9 +2789,11 @@ body { background: #f2f1ed; }
     grid-area: confirm;
   }
 
-  .confirmation-screen .browser-header,
-  .confirmation-screen .booking-progress {
+  .confirmation-screen .browser-header {
     background: rgba(250, 249, 246, .82);
+  }
+  .confirmation-screen .booking-progress {
+    background: transparent;
   }
 }
 
