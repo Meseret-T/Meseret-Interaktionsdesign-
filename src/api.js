@@ -1,4 +1,18 @@
+﻿import { demoApi } from './demo.js'
+
+// Without a backend (e.g. static hosting) the admin falls back to demo data.
 export async function api(path, options = {}) {
+  try {
+    return await realApi(path, options)
+  } catch (error) {
+    if (path.startsWith('/api/admin') && (error.status === 404 || error.status === undefined || error.name === 'SyntaxError')) {
+      return demoApi(path, options)
+    }
+    throw error
+  }
+}
+
+async function realApi(path, options = {}) {
   const response = await fetch(path, {
     credentials: 'same-origin',
     ...options,
