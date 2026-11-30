@@ -14,6 +14,7 @@ const content = {
 let step = 1;
 let sessions = [];
 let sessionsError = "";
+let demoSessions = null;
 
 function header() {
   const isLanding = step === 1;
@@ -572,6 +573,15 @@ function selectDate(button, sessionId) {
 
 async function confirmBooking(button) {
   button.disabled = true;
+  if (demoSessions) {
+    const session = demoSessions.find(item => item.id === content.sessionId);
+    session.booked += 1;
+    session.available -= 1;
+    content.bookingNumber = `LJ-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    await loadSessions();
+    goTo(5);
+    return;
+  }
   try {
     const response = await fetch("/api/bookings", {
       method: "POST",
@@ -607,7 +617,19 @@ async function loadSessions() {
     }));
     sessionsError = "";
   } catch {
-    sessionsError = "Datum kunde inte hämtas just nu. Försök igen senare.";
+    // No backend (static hosting): fall back to demo dates.
+    if (!demoSessions) {
+      demoSessions = [[1, "2026-11-14", 3], [2, "2026-11-21", 2], [3, "2026-11-28", 2]].map(([id, date, booked]) => ({
+        id, date, startTime: "10:00", endTime: "15:00", capacity: 10, booked, available: 10 - booked
+      }));
+    }
+    const formatter = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long", year: "numeric" });
+    sessions = demoSessions.map(session => ({
+      ...session,
+      label: formatter.format(new Date(`${session.date}T12:00:00`)),
+      time: `Kl. ${session.startTime}-${session.endTime}`
+    }));
+    sessionsError = "";
   }
 }
 
