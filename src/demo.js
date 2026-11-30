@@ -13,7 +13,7 @@ const person = (id, sessionId, number, firstName, lastName, phone, status = 'con
   sessionId,
   firstName,
   lastName,
-  email: `.@exampel.com`.toLowerCase(),
+  email: `${firstName}.${lastName}@exampel.com`.toLowerCase(),
   phone,
   status,
   priceSek: 1200,
