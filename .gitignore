@@ -7,3 +7,5 @@ storybook-static/
 .vercel/
 
 .tanstack/
+dist-admin/
+site/

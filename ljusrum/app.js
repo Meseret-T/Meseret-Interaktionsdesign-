@@ -6,10 +6,14 @@ const content = {
   email: "",
   phone: "",
   date: "",
+  sessionId: null,
+  bookingNumber: "",
   time: "Kl. 10:00-15:00"
 };
 
 let step = 1;
+let sessions = [];
+let sessionsError = "";
 
 function header() {
   const isLanding = step === 1;
@@ -357,9 +361,7 @@ function render() {
           <p>Max 10 deltagare per tillfälle.<br>1 200 kr ink. moms per person</p>
         </div>
         <div class="date-list" role="radiogroup" aria-label="Välj ett datum">
-          ${dateCard("14 november 2026", "Kl. 10:00-15:00", "7 lediga")}
-          ${dateCard("21 november 2026", "Kl. 10:00-15:00", "8 lediga")}
-          ${dateCard("28 november 2026", "Kl. 10:00-15:00", "9 lediga")}
+          ${sessionsError ? `<p role="alert">${sessionsError}</p>` : sessions.map(dateCard).join("")}
         </div>
         ${primaryButton("Fortsätt & boka", 3, "button", !content.date)}
       </section>
@@ -432,7 +434,7 @@ function render() {
             <li>Klädsel efter väder!</li>
           </ul>
         </div>
-        ${primaryButton("Bekräfta bokning", 5)}
+        <button class="primary-button" type="button" onclick="confirmBooking(this)">Bekräfta bokning</button>
       </section>
     `,
     5: `
@@ -451,6 +453,7 @@ function render() {
               <ul>
                 <li>${content.date}</li>
                 <li>${content.time}</li>
+                <li>Bokningsnummer: ${content.bookingNumber}</li>
                 <li>Plats: Södermalm, Stockholm</li>
               </ul>
             </div>
@@ -490,12 +493,14 @@ function render() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function dateCard(date, time, availability) {
-  const selected = content.date === date;
+function dateCard(session) {
+  const selected = content.sessionId === session.id;
+  const full = session.available === 0;
+  const availability = full ? "Fullbokat" : session.available == null ? "" : `${session.available} lediga`;
   return `
-    <button class="date-card${selected ? " selected" : ""}" type="button" role="radio" aria-checked="${selected}" onclick="selectDate(this, '${date}')">
+    <button class="date-card${selected ? " selected" : ""}" type="button" role="radio" aria-checked="${selected}"${full ? " disabled" : ""} onclick="selectDate(this, ${session.id})">
       <span class="radio" aria-hidden="true"></span>
-      <span class="date-main"><strong>${date}</strong><span>${time}</span></span>
+      <span class="date-main"><strong>${session.label}</strong><span>${session.time}</span></span>
       <span class="availability">${availability}</span>
     </button>
   `;
@@ -550,16 +555,60 @@ function goBack() {
   render();
 }
 
-function selectDate(button, date) {
+function selectDate(button, sessionId) {
   document.querySelectorAll(".date-card").forEach(card => {
     card.classList.remove("selected");
     card.setAttribute("aria-checked", "false");
   });
   button.classList.add("selected");
   button.setAttribute("aria-checked", "true");
-  content.date = date;
+  const session = sessions.find(item => item.id === sessionId);
+  content.sessionId = session.id;
+  content.date = session.label;
+  content.time = session.time;
   const continueButton = document.querySelector(".date-screen .primary-button");
   if (continueButton) continueButton.disabled = false;
 }
 
-render();
+async function confirmBooking(button) {
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/bookings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: content.sessionId,
+        firstName: content.firstName,
+        lastName: content.lastName,
+        email: content.email,
+        phone: content.phone
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Bokningen kunde inte genomföras.");
+    content.bookingNumber = data.number;
+    await loadSessions();
+    goTo(5);
+  } catch (error) {
+    button.disabled = false;
+    alert(error.message);
+  }
+}
+
+async function loadSessions() {
+  try {
+    const response = await fetch("/api/sessions");
+    if (!response.ok) throw new Error();
+    const formatter = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long", year: "numeric" });
+    sessions = (await response.json()).map(session => ({
+      ...session,
+      label: formatter.format(new Date(`${session.date}T12:00:00`)),
+      time: `Kl. ${session.startTime}-${session.endTime}`
+    }));
+    sessionsError = "";
+  } catch {
+    sessionsError = "Datum kunde inte hämtas just nu. Försök igen senare.";
+  }
+}
+
+loadSessions().then(render);
